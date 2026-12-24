@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pour vous</title>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English&family=Pinyon+Script&display=swap" rel="stylesheet">
+<style>
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(160deg, #fdf1e7, #e3f2ee);
+    font-family: 'IM Fell English', Georgia, serif;
+    padding: 24px 0;
+    box-sizing: border-box;
+  }
+
+  #scene {
+    position: relative;
+    width: min(94vw, 640px);
+    height: min(92vh, 640px);
+    perspective: 1400px;
+    flex-shrink: 0;
+  }
+
+  /* ---------- Carte (cachée dans l'enveloppe au début) ---------- */
+  #carte {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    height: min(60vh, 440px);
+    aspect-ratio: 0.68;
+    transform: translate(-50%, -50%);
+    transform-style: preserve-3d;
+    transition: transform 1.2s ease;
+    cursor: pointer;
+    z-index: 1;
+    opacity: 0;
+    pointer-events: none;
+  }
+  #scene.ouverte #carte {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate(-50%, -60%);
+    transition: transform 1.2s ease .5s, opacity .3s .5s;
+  }
+  #scene.ouverte #carte.retournee {
+    transform: translate(-50%, -60%) rotateY(180deg);
+  }
+
+  .face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    border-radius: 4px;
+    box-shadow: 0 10px 25px rgba(0,0,0,.2);
+    background: #fffdf8;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+  /* Bord de carte postale : blanc + liseré couleur */
+  .avant, .arriere {
+    border: 10px solid #fffdf8;
+    outline: 2px dashed #e98c84;
+    outline-offset: -16px;
+  }
+  .avant img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .arriere {
+    transform: rotateY(180deg);
+    padding: 20px 20px;
+    box-sizing: border-box;
+    color: #4a3428;
+    font-size: 15px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    overflow-y: auto;
+  }
+
+  /* ---------- Enveloppe ---------- */
+  #enveloppe {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border-radius: 12px;
+    background: #f7a8a0 repeating-linear-gradient(45deg, transparent 0 14px, rgba(255,255,255,.18) 14px 28px);
+    box-shadow: 0 12px 28px rgba(0,0,0,.2);
+    cursor: pointer;
+    transition: opacity .6s .6s;
+  }
+  #enveloppe::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    background:
+      linear-gradient(to top right, transparent 49.6%, #e98c84 50%, transparent 50.4%),
+      linear-gradient(to top left, transparent 49.6%, #e98c84 50%, transparent 50.4%);
+    pointer-events: none;
+  }
+  #enveloppe::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%;
+    height: 55%;
+    background: #7fc8c0;
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+    transform-origin: top;
+    transition: transform .9s ease;
+    z-index: 3;
+  }
+  #scene.ouverte #enveloppe::before { transform: rotateX(180deg); }
+  #scene.ouverte #enveloppe { opacity: 0; pointer-events: none; }
+
+  .sceau {
+    position: absolute;
+    top: 52%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 54px; height: 54px;
+    border-radius: 50%;
+    background: #c9a24a;
+    color: #fff8ec;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    box-shadow: 0 3px 8px rgba(0,0,0,.25);
+    z-index: 4;
+    transition: opacity .4s;
+  }
+  #scene.ouverte .sceau { opacity: 0; }
+
+  .indice-env {
+    position: absolute;
+    bottom: 14px;
+    left: 0; right: 0;
+    text-align: center;
+    font-family: 'Pinyon Script', cursive;
+    font-size: 26px;
+    color: #5a3e36;
+    z-index: 4;
+    margin: 0;
+    transition: opacity .4s;
+  }
+  #scene.ouverte .indice-env { opacity: 0; }
+</style>
+</head>
+<body>
+
+<div id="scene">
+  <div id="carte" onclick="retournerCarte()">
+    <div class="face avant">
+      <img src="cartephoto.jpeg" alt="Carte dessinée : nous quatre en oies">
+    </div>
+    <div class="face arriere" id="texte"></div>
+  </div>
+
+  <div id="enveloppe" onclick="ouvrirEnveloppe()">
+    <div class="sceau">♥</div>
+    <p class="indice-env">Touche l'enveloppe</p>
+  </div>
+</div>
+
+<!-- Remplace "voix.mp3" et "musique.mp3" par tes fichiers audio. -->
+<audio id="voix" src="voix.mp3" preload="auto"></audio>
+<audio id="musique" src="musique.mp3" loop preload="auto"></audio>
+
+<script>
+  // ---------- LE TEXTE ----------
+  const texte = `Pour cette nouvelle année qui arrive, je voulais vous faire une petite carte sympa ! Elle nous représente tous les quatre, mais en oies 😭
+
+Même si on se voit peu, je suis tellement heureuse de vous avoir rencontrés. Avec cette carte, je voulais vous souhaiter le meilleur pour l'année prochaine, et aussi vous dire que je vous aime du plus profond de mon cœur. Vous êtes mon groupe, mais aussi ma famille.
+
+Même si c'est un peu cucu, pour ce que ça vaut, j'ai hâte de grandir et de vieillir à vos côtés, et de rigoler ensemble.
+
+Je vous aime.
+
+Passez de belles fêtes !
+
+Et Matheo, on se voit l'année prochaine 😉`;
+
+  const VITESSE = 45;          // ms par lettre (plus petit = plus rapide)
+  const DELAI_ECRITURE = 1400; // ms après le retournement
+
+  const scene = document.getElementById('scene');
+  let carteRetournee = false;
+  let timerEcriture = null;
+  let indexEcriture = 0; // mémorise où on en est dans le texte
+
+  function ouvrirEnveloppe() {
+    if (scene.classList.contains('ouverte')) return;
+    scene.classList.add('ouverte');
+
+    // La musique démarre au premier clic sur l'enveloppe
+    const musique = document.getElementById('musique');
+    musique.volume = 0.10;
+    musique.currentTime = 26; // la musique commence à la 26e seconde
+    musique.play().catch(() => {});
+  }
+
+  function retournerCarte() {
+    if (!scene.classList.contains('ouverte')) return;
+    const carte = document.getElementById('carte');
+
+    if (!carteRetournee) {
+      carte.classList.add('retournee');
+      carteRetournee = true;
+      setTimeout(() => {
+        if (carteRetournee) {
+          demarrerVoix();
+          ecrireTexte();
+        }
+      }, DELAI_ECRITURE);
+    } else {
+      carte.classList.remove('retournee');
+      carteRetournee = false;
+      arreterVoix();
+      clearInterval(timerEcriture); // on s'arrête sans effacer le texte
+    }
+  }
+
+  function ecrireTexte() {
+    const zone = document.getElementById('texte');
+    clearInterval(timerEcriture);
+    if (indexEcriture >= texte.length) return; // déjà terminé
+    timerEcriture = setInterval(() => {
+      zone.textContent += texte.charAt(indexEcriture);
+      indexEcriture++;
+      if (indexEcriture >= texte.length) clearInterval(timerEcriture);
+    }, VITESSE);
+  }
+
+  // ---------- AUDIO ----------
+  // La voix démarre au retournement de la carte
+  function demarrerVoix() {
+    const voix = document.getElementById('voix');
+    voix.volume = 1;
+    voix.play().catch(() => {});
+  }
+
+  function arreterVoix() {
+    document.getElementById('voix').pause();
+  }
+</script>
+
+</body>
+</html>
